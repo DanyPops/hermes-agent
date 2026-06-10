@@ -3967,6 +3967,42 @@ def resolve_provider_client(
         return (_to_async_client(client, final_model, is_vision=is_vision) if async_mode
                 else (client, final_model))
 
+    elif pconfig.auth_type == "gcp_sdk":
+        # GCP OAuth2 providers (Vertex AI) — standard OpenAI client with Bearer token.
+        try:
+            from agent.vertex_adapter import (
+                has_vertex_credentials,
+                _resolve_vertex_token,
+                get_vertex_base_url,
+            )
+        except ImportError:
+            logger.warning("resolve_provider_client: vertex requested but "
+                           "google-auth not installed")
+            return None, None
+
+        if not has_vertex_credentials():
+            logger.debug("resolve_provider_client: vertex requested but "
+                         "no GCP credentials found")
+            return None, None
+
+        token = _resolve_vertex_token()
+        if not token:
+            logger.warning("resolve_provider_client: failed to obtain Vertex AI token")
+            return None, None
+
+        base_url = get_vertex_base_url()
+        if not base_url:
+            logger.warning("resolve_provider_client: cannot resolve Vertex AI project ID")
+            return None, None
+
+        default_model = "google/gemini-2.5-flash"
+        final_model = _normalize_resolved_model(model or default_model, provider)
+        from openai import OpenAI
+        client = OpenAI(api_key=token, base_url=base_url)
+        logger.debug("resolve_provider_client: vertex (%s)", final_model)
+        return (_to_async_client(client, final_model, is_vision=is_vision) if async_mode
+                else (client, final_model))
+
     elif pconfig.auth_type in {"oauth_device_code", "oauth_external"}:
         # OAuth providers — route through their specific try functions
         if provider == "nous":

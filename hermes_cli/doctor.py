@@ -1892,7 +1892,7 @@ def run_doctor(args):
                         Colors.DIM))],
                 ["Set VERTEX_PROJECT_ID in ~/.hermes/.env"],
             )
-        from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region
+        from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region, _vertex_hostname
         project = _resolve_project_id()
         if not project:
             return _ConnectivityResult(
@@ -1906,8 +1906,10 @@ def run_doctor(args):
             import httpx
             # Vertex AI OpenAI-compat surface has no /models endpoint. Use the
             # locations list instead — lightweight, confirms token + project access.
+            region = resolve_vertex_region()
+            host = _vertex_hostname(region)
             r = httpx.get(
-                f"https://aiplatform.googleapis.com/v1/projects/{project}/locations",
+                f"https://{host}/v1/projects/{project}/locations",
                 headers={
                     "Authorization": f"Bearer {token}",
                     "User-Agent": _HERMES_USER_AGENT,
@@ -1915,7 +1917,6 @@ def run_doctor(args):
                 timeout=10,
             )
             if r.status_code == 200:
-                region = resolve_vertex_region()
                 return _ConnectivityResult(
                     "Google Vertex AI",
                     [(color("✓", Colors.GREEN), label,

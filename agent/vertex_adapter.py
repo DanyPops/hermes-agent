@@ -67,10 +67,11 @@ def _resolve_project_id_from_sa(path: str) -> Optional[str]:
 def _resolve_project_id() -> Optional[str]:
     """Resolve the GCP project ID for Vertex AI.
 
-    Priority: VERTEX_PROJECT_ID > GOOGLE_CLOUD_PROJECT > GCLOUD_PROJECT > SA JSON project_id.
-    Mirrors pi-mono's resolveProject() in packages/ai/src/providers/google-vertex.ts.
+    Priority: VERTEX_PROJECT_ID > GOOGLE_VERTEX_PROJECT > GOOGLE_CLOUD_PROJECT
+              > GCP_PROJECT > GCLOUD_PROJECT > SA JSON project_id.
+    Mirrors opencode's resolveProject() in packages/core/src/plugin/provider/google-vertex.ts.
     """
-    for env_var in ("VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT"):
+    for env_var in ("VERTEX_PROJECT_ID", "GOOGLE_VERTEX_PROJECT", "GOOGLE_CLOUD_PROJECT", "GCP_PROJECT", "GCLOUD_PROJECT"):
         pid = os.environ.get(env_var, "").strip()
         if pid:
             return pid
@@ -85,12 +86,15 @@ def _resolve_project_id() -> Optional[str]:
 def resolve_vertex_region() -> str:
     """Return the Vertex AI region, defaulting to ``global``.
 
-    Priority: VERTEX_REGION > GOOGLE_CLOUD_LOCATION > global.
-    Mirrors pi-mono's resolveLocation() in packages/ai/src/providers/google-vertex.ts.
+    Priority: VERTEX_REGION > GOOGLE_VERTEX_LOCATION > GOOGLE_CLOUD_LOCATION
+              > VERTEX_LOCATION > global.
+    Mirrors opencode's resolveLocation() in packages/core/src/plugin/provider/google-vertex.ts.
     """
     return (
         os.environ.get("VERTEX_REGION", "").strip()
+        or os.environ.get("GOOGLE_VERTEX_LOCATION", "").strip()
         or os.environ.get("GOOGLE_CLOUD_LOCATION", "").strip()
+        or os.environ.get("VERTEX_LOCATION", "").strip()
         or "global"
     )
 
@@ -186,6 +190,18 @@ def _resolve_vertex_token() -> Optional[str]:
         return None
 
 
+def _vertex_hostname(region: str) -> str:
+    """Return the correct Vertex AI hostname for a given region.
+
+    Global endpoint uses ``aiplatform.googleapis.com``; regional endpoints
+    use ``{region}-aiplatform.googleapis.com``.
+    Mirrors opencode's vertexEndpoint() in packages/core/src/plugin/provider/google-vertex.ts.
+    """
+    if region == "global":
+        return "aiplatform.googleapis.com"
+    return f"{region}-aiplatform.googleapis.com"
+
+
 def get_vertex_base_url(
     project_id: Optional[str] = None,
     region: Optional[str] = None,
@@ -198,10 +214,8 @@ def get_vertex_base_url(
     if not pid:
         return None
     reg = region or resolve_vertex_region()
-    return (
-        f"https://aiplatform.googleapis.com/v1/projects/{pid}"
-        f"/locations/{reg}/endpoints/openapi"
-    )
+    host = _vertex_hostname(reg)
+    return f"https://{host}/v1/projects/{pid}/locations/{reg}/endpoints/openapi"
 
 
 def reset_token_cache() -> None:

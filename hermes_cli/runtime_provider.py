@@ -1624,13 +1624,12 @@ def resolve_runtime_provider(
             runtime["guardrail_config"] = guardrail_config
         return runtime
 
-    # Google Vertex AI (OpenAI-compatible endpoint, OAuth2 Bearer token)
+    # Google Vertex AI (Anthropic SDK via Model Garden — AnthropicVertex client)
     if provider == "vertex":
         from agent.vertex_adapter import (
             has_vertex_credentials,
             resolve_vertex_auth_source,
-            _resolve_vertex_token,
-            get_vertex_base_url,
+            _resolve_project_id,
             resolve_vertex_region,
         )
         is_explicit = requested_provider in {
@@ -1639,36 +1638,26 @@ def resolve_runtime_provider(
         if not is_explicit and not has_vertex_credentials():
             raise AuthError(
                 "No Vertex AI credentials found. Configure one of:\n"
-                "  - VERTEX_CREDENTIALS_PATH (service account JSON)\n"
-                "  - GOOGLE_APPLICATION_CREDENTIALS (standard ADC path)\n"
-                "  - VERTEX_PROJECT_ID + gcloud auth application-default login\n"
+                "  - ANTHROPIC_VERTEX_PROJECT_ID + gcloud auth application-default login\n"
+                "  - GOOGLE_APPLICATION_CREDENTIALS (service account JSON)\n"
                 "Or set vertex.region in config.yaml.",
                 code="no_vertex_credentials",
             )
         _vertex_cfg = load_config().get("vertex", {})
-        region = (_vertex_cfg.get("region") or "").strip() or resolve_vertex_region()
-        token = _resolve_vertex_token()
-        if not token:
-            raise AuthError(
-                "Failed to obtain a Vertex AI OAuth2 token. Ensure google-auth "
-                "is installed (pip install google-auth) and credentials are valid.",
-                code="vertex_token_error",
-            )
-        base_url = get_vertex_base_url(region=region)
-        if not base_url:
-            raise AuthError(
-                "Cannot resolve Vertex AI project ID. Set VERTEX_PROJECT_ID or "
-                "GOOGLE_CLOUD_PROJECT, or embed project_id in your service account JSON.",
-                code="no_vertex_project_id",
-            )
+        try:
+            region = (_vertex_cfg.get("region") or "").strip() or resolve_vertex_region()
+        except ValueError as exc:
+            raise AuthError(str(exc), code="no_vertex_region") from exc
+        project_id = _resolve_project_id()
         auth_source = resolve_vertex_auth_source() or "gcloud-adc"
         return {
             "provider": "vertex",
-            "api_mode": "chat_completions",
-            "base_url": base_url,
-            "api_key": token,
+            "api_mode": "anthropic_messages",
+            "base_url": "",  # AnthropicVertex builds the URL internally
+            "api_key": "gcp-sdk",
             "source": auth_source,
             "region": region,
+            "project_id": project_id,
             "requested_provider": requested_provider,
         }
 

@@ -853,6 +853,22 @@ def build_anthropic_bedrock_client(region: str):
     )
 
 
+def build_anthropic_vertex_client(project_id: Optional[str] = None, region: Optional[str] = None):
+    """Create an AnthropicVertex client for Vertex AI Model Garden Claude models.
+
+    Uses the Anthropic SDK's native Vertex adapter, which handles ADC
+    (Application Default Credentials) internally — no manual OAuth2 token
+    management needed. Provides full Claude feature parity: prompt caching,
+    thinking budgets, adaptive thinking.
+
+    Args:
+        project_id: GCP project ID. Resolved from env vars if not provided.
+        region: Vertex AI region (e.g. ``us-east5``). Resolved from env vars if not provided.
+    """
+    from agent.vertex_adapter import build_anthropic_vertex_client as _build
+    return _build(project_id=project_id, region=region)
+
+
 def _read_claude_code_credentials_from_keychain() -> Optional[Dict[str, Any]]:
     """Read Claude Code OAuth credentials from the macOS Keychain.
 

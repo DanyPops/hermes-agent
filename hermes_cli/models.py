@@ -487,13 +487,12 @@ _PROVIDER_MODELS: dict[str, list[str]] = {
     # Empty list because models depend on the endpoint configuration.
     "azure-foundry": [],
     "vertex": [
-        "google/gemini-2.5-pro",
-        "google/gemini-2.5-flash",
-        "google/gemini-2.5-flash-lite",
-        "google/gemini-2.0-flash-001",
-        "google/gemini-2.0-flash-lite-001",
-        "meta/llama-4-maverick-17b-128e-instruct-maas",
-        "meta/llama-4-scout-17b-16e-instruct-maas",
+        "claude-opus-4-6@20250801",
+        "claude-sonnet-4-6@20250514",
+        "claude-sonnet-4-5@20250929",
+        "claude-haiku-4-5@20251001",
+        "claude-opus-4@20250514",
+        "claude-sonnet-4@20250514",
     ],
     "novita": [
         "moonshotai/kimi-k2.5",

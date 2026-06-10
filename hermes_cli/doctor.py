@@ -1861,81 +1861,56 @@ def run_doctor(args):
             )
 
     def _probe_vertex() -> _ConnectivityResult:
-        try:
-            from agent.vertex_adapter import (
-                has_vertex_credentials,
-                resolve_vertex_auth_source,
-                _resolve_vertex_token,
-                get_vertex_base_url,
-            )
-        except ImportError:
-            return _ConnectivityResult("Google Vertex AI", [], [])
+        from agent.vertex_adapter import (
+            has_vertex_credentials,
+            resolve_vertex_auth_source,
+            _resolve_project_id,
+        )
         if not has_vertex_credentials():
             return _ConnectivityResult("Google Vertex AI", [], [])
         auth_source = resolve_vertex_auth_source() or "gcloud-adc"
         label = "Google Vertex AI".ljust(20)
-        token = _resolve_vertex_token()
-        if not token:
+        try:
+            from agent.vertex_adapter import resolve_vertex_region
+            region = resolve_vertex_region()
+        except ValueError as exc:
             return _ConnectivityResult(
                 "Google Vertex AI",
-                [(color("⚠", Colors.YELLOW), label,
-                  color("(failed to obtain OAuth2 token — check google-auth install)",
-                        Colors.DIM))],
-                ["Install google-auth: pip install google-auth"],
+                [(color("⚠", Colors.YELLOW), label, color(f"({exc})", Colors.DIM))],
+                ["Set CLOUD_ML_REGION in ~/.hermes/.env"],
             )
-        base_url = get_vertex_base_url()
-        if not base_url:
-            return _ConnectivityResult(
-                "Google Vertex AI",
-                [(color("⚠", Colors.YELLOW), label,
-                  color("(no project ID — set VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT)",
-                        Colors.DIM))],
-                ["Set VERTEX_PROJECT_ID in ~/.hermes/.env"],
-            )
-        from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region, _vertex_hostname
         project = _resolve_project_id()
         if not project:
             return _ConnectivityResult(
                 "Google Vertex AI",
                 [(color("⚠", Colors.YELLOW), label,
-                  color("(no project ID — set VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT)",
-                        Colors.DIM))],
-                ["Set VERTEX_PROJECT_ID in ~/.hermes/.env"],
+                  color("(no project ID — set ANTHROPIC_VERTEX_PROJECT_ID)", Colors.DIM))],
+                ["Set ANTHROPIC_VERTEX_PROJECT_ID in ~/.hermes/.env"],
             )
         try:
-            import httpx
-            # Vertex AI OpenAI-compat surface has no /models endpoint. Use the
-            # locations list instead — lightweight, confirms token + project access.
-            region = resolve_vertex_region()
-            host = _vertex_hostname(region)
-            r = httpx.get(
-                f"https://{host}/v1/projects/{project}/locations",
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "User-Agent": _HERMES_USER_AGENT,
-                },
-                timeout=10,
+            from agent.anthropic_adapter import build_anthropic_vertex_client
+            # Instantiating AnthropicVertex resolves ADC and validates the
+            # credential chain without making a billable API call.
+            build_anthropic_vertex_client(project_id=project, region=region)
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("✓", Colors.GREEN), label,
+                  color(f"({auth_source}, {project}, {region})", Colors.DIM))],
+                [],
             )
-            if r.status_code == 200:
-                return _ConnectivityResult(
-                    "Google Vertex AI",
-                    [(color("✓", Colors.GREEN), label,
-                      color(f"({auth_source}, {project}, {region})", Colors.DIM))],
-                    [],
-                )
+        except ImportError:
             return _ConnectivityResult(
                 "Google Vertex AI",
                 [(color("⚠", Colors.YELLOW), label,
-                  color(f"(HTTP {r.status_code})", Colors.DIM))],
-                [f"Vertex AI returned HTTP {r.status_code} — check IAM roles "
-                 "(Vertex AI User + Service Usage Consumer)"],
+                  color("(anthropic[vertex] not installed)", Colors.DIM))],
+                ["pip install 'anthropic[vertex]'"],
             )
         except Exception as exc:
             return _ConnectivityResult(
                 "Google Vertex AI",
                 [(color("⚠", Colors.YELLOW), label,
-                  color(f"({exc})", Colors.DIM))],
-                [],
+                  color(f"({type(exc).__name__}: {exc})", Colors.DIM))],
+                ["Check IAM roles: Vertex AI User + Service Usage Consumer"],
             )
 
     def _probe_azure_entra() -> _ConnectivityResult:

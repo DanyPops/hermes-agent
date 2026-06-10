@@ -1631,6 +1631,7 @@ def resolve_runtime_provider(
             resolve_vertex_auth_source,
             _resolve_project_id,
             resolve_vertex_region,
+            get_vertex_anthropic_base_url,
         )
         is_explicit = requested_provider in {
             "vertex", "vertex-ai", "google-vertex", "gcp-vertex", "google-vertex-ai",
@@ -1653,7 +1654,7 @@ def resolve_runtime_provider(
         return {
             "provider": "vertex",
             "api_mode": "anthropic_messages",
-            "base_url": "",  # AnthropicVertex builds the URL internally
+            "base_url": get_vertex_anthropic_base_url(region),
             "api_key": "gcp-sdk",
             "source": auth_source,
             "region": region,

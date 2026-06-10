@@ -124,6 +124,21 @@ def resolve_vertex_auth_source() -> Optional[str]:
     return None
 
 
+def get_vertex_anthropic_base_url(region: str) -> str:
+    """Return the base URL AnthropicVertex uses for a given region.
+
+    Mirrors the URL construction inside ``anthropic.AnthropicVertex.__init__``
+    so hermes internals have a non-empty base_url to work with.
+    """
+    if region == "global":
+        return "https://aiplatform.googleapis.com/v1"
+    if region == "us":
+        return "https://aiplatform.us.rep.googleapis.com/v1"
+    if region == "eu":
+        return "https://aiplatform.eu.rep.googleapis.com/v1"
+    return f"https://{region}-aiplatform.googleapis.com/v1"
+
+
 def build_anthropic_vertex_client(
     project_id: Optional[str] = None,
     region: Optional[str] = None,

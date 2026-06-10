@@ -487,12 +487,12 @@ _PROVIDER_MODELS: dict[str, list[str]] = {
     # Empty list because models depend on the endpoint configuration.
     "azure-foundry": [],
     "vertex": [
-        "claude-opus-4-6@20250801",
-        "claude-sonnet-4-6@20250514",
-        "claude-sonnet-4-5@20250929",
-        "claude-haiku-4-5@20251001",
-        "claude-opus-4@20250514",
-        "claude-sonnet-4@20250514",
+        "claude-opus-4-6",
+        "claude-sonnet-4-6",
+        "claude-sonnet-4-5",
+        "claude-haiku-4-5",
+        "claude-opus-4",
+        "claude-sonnet-4",
     ],
     "novita": [
         "moonshotai/kimi-k2.5",

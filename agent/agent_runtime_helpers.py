@@ -1470,14 +1470,25 @@ def switch_model(agent, new_model, new_provider, api_key='', base_url='', api_mo
                         _mm_exc,
                     )
 
-            agent.api_key = effective_key
-            agent._anthropic_api_key = effective_key
-            agent._anthropic_base_url = base_url or getattr(agent, "_anthropic_base_url", None)
-            agent._anthropic_client = build_anthropic_client(
-                effective_key, agent._anthropic_base_url,
-                timeout=get_provider_request_timeout(agent.provider, agent.model),
-            )
-            agent._is_anthropic_oauth = _is_oauth_token(effective_key) if (_is_native_anthropic and isinstance(effective_key, str)) else False
+            if new_provider == "vertex":
+                from agent.anthropic_adapter import build_anthropic_vertex_client
+                from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region
+                agent._anthropic_client = build_anthropic_vertex_client(
+                    project_id=_resolve_project_id(), region=resolve_vertex_region()
+                )
+                agent.api_key = "gcp-sdk"
+                agent._anthropic_api_key = "gcp-sdk"
+                agent._anthropic_base_url = base_url
+                agent._is_anthropic_oauth = False
+            else:
+                agent.api_key = effective_key
+                agent._anthropic_api_key = effective_key
+                agent._anthropic_base_url = base_url or getattr(agent, "_anthropic_base_url", None)
+                agent._anthropic_client = build_anthropic_client(
+                    effective_key, agent._anthropic_base_url,
+                    timeout=get_provider_request_timeout(agent.provider, agent.model),
+                )
+                agent._is_anthropic_oauth = _is_oauth_token(effective_key) if (_is_native_anthropic and isinstance(effective_key, str)) else False
             agent.client = None
             agent._client_kwargs = {}
         else:

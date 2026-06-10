@@ -3956,6 +3956,13 @@ class AIAgent:
             from agent.anthropic_adapter import build_anthropic_bedrock_client
             region = getattr(self, "_bedrock_region", "us-east-1") or "us-east-1"
             self._anthropic_client = build_anthropic_bedrock_client(region)
+        elif getattr(self, "provider", None) == "vertex":
+            from agent.anthropic_adapter import build_anthropic_vertex_client
+            from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region
+            self._anthropic_client = build_anthropic_vertex_client(
+                project_id=_resolve_project_id(),
+                region=resolve_vertex_region(),
+            )
         else:
             from agent.anthropic_adapter import build_anthropic_client
             self._anthropic_client = build_anthropic_client(

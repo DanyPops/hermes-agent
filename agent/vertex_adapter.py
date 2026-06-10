@@ -67,9 +67,10 @@ def _resolve_project_id_from_sa(path: str) -> Optional[str]:
 def _resolve_project_id() -> Optional[str]:
     """Resolve the GCP project ID for Vertex AI.
 
-    Priority: VERTEX_PROJECT_ID > GOOGLE_CLOUD_PROJECT > SA JSON project_id.
+    Priority: VERTEX_PROJECT_ID > GOOGLE_CLOUD_PROJECT > GCLOUD_PROJECT > SA JSON project_id.
+    Mirrors pi-mono's resolveProject() in packages/ai/src/providers/google-vertex.ts.
     """
-    for env_var in ("VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT"):
+    for env_var in ("VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT"):
         pid = os.environ.get(env_var, "").strip()
         if pid:
             return pid
@@ -82,8 +83,16 @@ def _resolve_project_id() -> Optional[str]:
 
 
 def resolve_vertex_region() -> str:
-    """Return the Vertex AI region, defaulting to ``global``."""
-    return os.environ.get("VERTEX_REGION", "global").strip() or "global"
+    """Return the Vertex AI region, defaulting to ``global``.
+
+    Priority: VERTEX_REGION > GOOGLE_CLOUD_LOCATION > global.
+    Mirrors pi-mono's resolveLocation() in packages/ai/src/providers/google-vertex.ts.
+    """
+    return (
+        os.environ.get("VERTEX_REGION", "").strip()
+        or os.environ.get("GOOGLE_CLOUD_LOCATION", "").strip()
+        or "global"
+    )
 
 
 def has_vertex_credentials() -> bool:
@@ -110,6 +119,8 @@ def resolve_vertex_auth_source() -> Optional[str]:
         return "VERTEX_PROJECT_ID"
     if os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip():
         return "GOOGLE_CLOUD_PROJECT"
+    if os.environ.get("GCLOUD_PROJECT", "").strip():
+        return "GCLOUD_PROJECT"
     return None
 
 

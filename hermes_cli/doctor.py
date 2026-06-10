@@ -1860,6 +1860,83 @@ def run_doctor(args):
                  f"bedrock:ListFoundationModels"],
             )
 
+    def _probe_vertex() -> _ConnectivityResult:
+        try:
+            from agent.vertex_adapter import (
+                has_vertex_credentials,
+                resolve_vertex_auth_source,
+                _resolve_vertex_token,
+                get_vertex_base_url,
+            )
+        except ImportError:
+            return _ConnectivityResult("Google Vertex AI", [], [])
+        if not has_vertex_credentials():
+            return _ConnectivityResult("Google Vertex AI", [], [])
+        auth_source = resolve_vertex_auth_source() or "gcloud-adc"
+        label = "Google Vertex AI".ljust(20)
+        token = _resolve_vertex_token()
+        if not token:
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("⚠", Colors.YELLOW), label,
+                  color("(failed to obtain OAuth2 token — check google-auth install)",
+                        Colors.DIM))],
+                ["Install google-auth: pip install google-auth"],
+            )
+        base_url = get_vertex_base_url()
+        if not base_url:
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("⚠", Colors.YELLOW), label,
+                  color("(no project ID — set VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT)",
+                        Colors.DIM))],
+                ["Set VERTEX_PROJECT_ID in ~/.hermes/.env"],
+            )
+        from agent.vertex_adapter import _resolve_project_id, resolve_vertex_region
+        project = _resolve_project_id()
+        if not project:
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("⚠", Colors.YELLOW), label,
+                  color("(no project ID — set VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT)",
+                        Colors.DIM))],
+                ["Set VERTEX_PROJECT_ID in ~/.hermes/.env"],
+            )
+        try:
+            import httpx
+            # Vertex AI OpenAI-compat surface has no /models endpoint. Use the
+            # locations list instead — lightweight, confirms token + project access.
+            r = httpx.get(
+                f"https://aiplatform.googleapis.com/v1/projects/{project}/locations",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "User-Agent": _HERMES_USER_AGENT,
+                },
+                timeout=10,
+            )
+            if r.status_code == 200:
+                region = resolve_vertex_region()
+                return _ConnectivityResult(
+                    "Google Vertex AI",
+                    [(color("✓", Colors.GREEN), label,
+                      color(f"({auth_source}, {project}, {region})", Colors.DIM))],
+                    [],
+                )
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("⚠", Colors.YELLOW), label,
+                  color(f"(HTTP {r.status_code})", Colors.DIM))],
+                [f"Vertex AI returned HTTP {r.status_code} — check IAM roles "
+                 "(Vertex AI User + Service Usage Consumer)"],
+            )
+        except Exception as exc:
+            return _ConnectivityResult(
+                "Google Vertex AI",
+                [(color("⚠", Colors.YELLOW), label,
+                  color(f"({exc})", Colors.DIM))],
+                [],
+            )
+
     def _probe_azure_entra() -> _ConnectivityResult:
         """Probe Azure Foundry Entra ID auth, parallel to ``_probe_bedrock``.
 
@@ -1958,6 +2035,7 @@ def run_doctor(args):
                                 _probe_apikey_provider(p, e, u, b, s)))
 
     _probes.append(("AWS Bedrock", _probe_bedrock))
+    _probes.append(("Google Vertex AI", _probe_vertex))
     _probes.append(("Azure Foundry (Entra ID)", _probe_azure_entra))
 
     # Print a single status line so users see something happening, then

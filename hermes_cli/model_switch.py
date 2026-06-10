@@ -1441,6 +1441,12 @@ def list_authenticated_providers(
         has_creds = False
         if overlay.auth_type == "aws_sdk":
             has_creds = _has_aws_sdk_creds_for_listing(hermes_slug)
+        elif overlay.auth_type == "gcp_sdk":
+            try:
+                from agent.vertex_adapter import has_vertex_credentials
+                has_creds = has_vertex_credentials()
+            except ImportError:
+                pass
         elif overlay.extra_env_vars:
             has_creds = any(os.environ.get(ev) for ev in overlay.extra_env_vars)
         # Also check api_key_env_vars from PROVIDER_REGISTRY for api_key auth_type
@@ -1508,6 +1514,9 @@ def list_authenticated_providers(
             # curated list when the live endpoint is unreachable, so this
             # is safe for unauthenticated and offline cases too.
             model_ids = cached_provider_model_ids(hermes_slug)
+        # Vertex AI has no /models REST endpoint — always use the curated list.
+        elif overlay.auth_type == "gcp_sdk":
+            model_ids = curated.get(hermes_slug, []) or curated.get(pid, [])
         # For aws_sdk providers (bedrock), use live discovery so the list
         # reflects the active region (eu.*, ap.*) not the static us.* list.
         elif overlay.auth_type == "aws_sdk":
